@@ -9,7 +9,7 @@ Assistant WebSocket API on the other. The matching Savant blueprint profile is
 - **Add-on version:** 1.1.83
 - **Savant profile version:** 4.8
 
-> **1.1.82 — ID persistence fix.** The numeric-ID registry is now stored in the
+> **1.1.83 — ID persistence fix.** The numeric-ID registry is now stored in the
 > add-on's persistent `/data/savant_entity_ids.json`, mirrored to the HA config
 > folder (`/config/savant_entity_ids.json` in File Editor/Samba). Earlier builds
 > lost the registry when the container was recreated (host power loss, reboot,
