@@ -193,6 +193,25 @@ when loads turn off:
   populated that profile yet — useful right after a host reboot, when Savant
   connects to the proxy before it has delivered the entity list.
 
+
+### 6. Automatic on/off domain detection (v1.1.83)
+
+On/off commands (`switch_on`/`switch_off`, `socket_on`/`socket_off`,
+`dimmer_on`/`dimmer_off`) now call the Home Assistant service that matches the
+entity's own domain instead of a fixed one:
+
+| Entity                | Service called                     |
+|-----------------------|------------------------------------|
+| `light.*`             | `light.turn_on` / `light.turn_off` |
+| `switch.*`            | `switch.turn_on` / `switch.turn_off` |
+| `input_boolean.*`, `fan.*`, `group.*` | `<domain>.turn_on` / `<domain>.turn_off` |
+| anything else         | previous behavior (`switch` for switch/socket, `light` for dimmer) |
+
+This fixes integrations that expose relays/on-off loads as `light` entities:
+before, a Savant Switch tile sent `switch.turn_on` to a `light.*` entity and
+Home Assistant ignored it. No profile or data-table change is needed.
+Thanks to @usernameusername254 for reporting and testing this (issue #1).
+
 ---
 
 ## Reliability / Production Hardening (v1.1.7+)

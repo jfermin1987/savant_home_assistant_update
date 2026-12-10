@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# v1.1.83 on/off commands use the entity domain (light.* -> light.turn_on, switch.* -> switch.turn_on); fixes issue #1
 # v1.1.82 registry persistence: IDs saved to /data (+ mirror in HA config), survive host reboots/updates
 
 # v1.1.76 entity-registry filtering
@@ -1518,13 +1519,16 @@ def ensure_ha_subscribed(entity_ids)
     args[0] = resolve_entity(args[0]) unless args.empty?
 
     case cmd
-    when 'socket_on'  then service_call('switch', 'turn_on',  args[0])
-    when 'socket_off' then service_call('switch', 'turn_off', args[0])
-    when 'switch_on'  then service_call('switch', 'turn_on',  args[0])
-    when 'switch_off' then service_call('switch', 'turn_off', args[0])
+    # On/off commands use the entity's own domain (light.*, switch.*,
+    # input_boolean.*, fan.* ...) so a Savant Switch tile can drive a light
+    # entity and vice versa. The second argument is the legacy fallback.
+    when 'socket_on'  then service_call(onoff_domain(args[0], 'switch'), 'turn_on',  args[0])
+    when 'socket_off' then service_call(onoff_domain(args[0], 'switch'), 'turn_off', args[0])
+    when 'switch_on'  then service_call(onoff_domain(args[0], 'switch'), 'turn_on',  args[0])
+    when 'switch_off' then service_call(onoff_domain(args[0], 'switch'), 'turn_off', args[0])
 
-    when 'dimmer_on'  then service_call('light', 'turn_on',  args[0])
-    when 'dimmer_off' then service_call('light', 'turn_off', args[0])
+    when 'dimmer_on'  then service_call(onoff_domain(args[0], 'light'), 'turn_on',  args[0])
+    when 'dimmer_off' then service_call(onoff_domain(args[0], 'light'), 'turn_off', args[0])
     when 'dimmer_set'
       entity = args[0]
       pct = [[(args[1] || '0').to_f, 0].max, 100].min
@@ -1720,6 +1724,17 @@ def ensure_ha_subscribed(entity_ids)
     log(:info, :wol_sent, mac)
   rescue StandardError => e
     log(:error, :wol_error, mac, e.class.name, e.message)
+  end
+
+  # Domains that accept plain turn_on / turn_off service calls.
+  ONOFF_DOMAINS = %w[light switch input_boolean fan group].freeze
+
+  # Pick the HA service domain for an on/off command from the entity_id itself
+  # (e.g. light.light_42 -> 'light'). Falls back to the legacy domain when the
+  # entity has no recognised domain, so existing installs behave exactly as before.
+  def onoff_domain(entity, fallback)
+    domain = entity.to_s.split('.', 2).first.to_s
+    ONOFF_DOMAINS.include?(domain) && entity.to_s.include?('.') ? domain : fallback
   end
 
   def service_call(domain, service, entity, service_data = nil)
